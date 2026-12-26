@@ -1,18 +1,11 @@
 
 package com.dialbridge.companion
 
-import android.Manifest
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 
 class MainActivity : AppCompatActivity() {
 
@@ -20,74 +13,70 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        val serverInput = findViewById<EditText>(R.id.inputServerUrl)
-        val apiKeyInput = findViewById<EditText>(R.id.inputApiKey)
-        val roomInfo = findViewById<TextView>(R.id.textRoomInfo)
-        val statusText = findViewById<TextView>(R.id.textStatus)
-        val btnPermissions = findViewById<Button>(R.id.btnPermissions)
-        val btnStart = findViewById<Button>(R.id.btnStartBridge)
-        val btnStop = findViewById<Button>(R.id.btnStopBridge)
+        val inputNumber =
+            findViewById<EditText>(R.id.inputNumber)
 
-        serverInput.setText(BridgeConfig.getServerUrl(this))
-        apiKeyInput.setText(BridgeConfig.getApiKey(this))
+        val inputMessage =
+            findViewById<EditText>(R.id.inputMessage)
 
-        roomInfo.text = "DialBridge Safe Mode"
-        btnPermissions.text = "Allow Notifications"
+        val btnCall =
+            findViewById<Button>(R.id.btnCall)
 
-        btnPermissions.setOnClickListener {
-            if (Build.VERSION.SDK_INT >= 33 &&
-                ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                ActivityCompat.requestPermissions(
-                    this,
-                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                    42
-                )
-            } else {
-                Toast.makeText(
-                    this,
-                    "No additional permission required",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        }
+        val btnSms =
+            findViewById<Button>(R.id.btnSms)
 
-        btnStart.setOnClickListener {
-            val url = serverInput.text.toString().trim()
-            val key = apiKeyInput.text.toString().trim()
+        val statusText =
+            findViewById<TextView>(R.id.textStatus)
 
-            if (!url.startsWith("https://") || key.isBlank()) {
-                Toast.makeText(
-                    this,
-                    "Enter HTTPS URL and API key",
-                    Toast.LENGTH_SHORT
-                ).show()
+        btnCall.setOnClickListener {
+
+            val number = inputNumber.text.toString().trim()
+
+            if (number.isBlank()) {
+                inputNumber.error = "Enter mobile number"
                 return@setOnClickListener
             }
 
-            BridgeConfig.save(this, url, key, 1)
-
-            val serviceIntent = Intent(
+            val opened = SimHelper.placeCall(
                 this,
-                BridgeService::class.java
+                number,
+                1
             )
 
-            ContextCompat.startForegroundService(
-                this,
-                serviceIntent
-            )
-
-            statusText.text = "Connection service started"
+            statusText.text = if (opened) {
+                "Confirm your call in the Phone app"
+            } else {
+                "Unable to open Phone app"
+            }
         }
 
-        btnStop.setOnClickListener {
-            stopService(
-                Intent(this, BridgeService::class.java)
+        btnSms.setOnClickListener {
+
+            val number = inputNumber.text.toString().trim()
+            val message = inputMessage.text.toString().trim()
+
+            if (number.isBlank()) {
+                inputNumber.error = "Enter mobile number"
+                return@setOnClickListener
+            }
+
+            if (message.isBlank()) {
+                inputMessage.error = "Enter message"
+                return@setOnClickListener
+            }
+
+            val opened = SimHelper.sendSms(
+                this,
+                number,
+                message,
+                1
             )
-            statusText.text = "Bridge service stopped"
+
+            statusText.text = if (opened) {
+                "Confirm and send in the Messaging app"
+            } else {
+                "Unable to open Messaging app"
+            }
         }
     }
 }
