@@ -1,3 +1,4 @@
+
 package com.dialbridge.companion
 
 import android.Manifest
@@ -15,23 +16,6 @@ import androidx.core.content.ContextCompat
 
 class MainActivity : AppCompatActivity() {
 
-    private val requiredPermissions: Array<String>
-        get() {
-            val base = mutableListOf(
-                Manifest.permission.CALL_PHONE,
-                Manifest.permission.ANSWER_PHONE_CALLS,
-                Manifest.permission.READ_PHONE_STATE,
-                Manifest.permission.READ_CALL_LOG,
-                Manifest.permission.SEND_SMS,
-                Manifest.permission.RECEIVE_SMS,
-                Manifest.permission.READ_SMS,
-            )
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                base.add(Manifest.permission.POST_NOTIFICATIONS)
-            }
-            return base.toTypedArray()
-        }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -46,37 +30,64 @@ class MainActivity : AppCompatActivity() {
 
         serverInput.setText(BridgeConfig.getServerUrl(this))
         apiKeyInput.setText(BridgeConfig.getApiKey(this))
-        roomInfo.text = "Room: ${BridgeConfig.DEFAULT_ROOM_ID}  |  Code: ${BridgeConfig.DEFAULT_PAIRING_CODE}"
+
+        roomInfo.text = "DialBridge Safe Mode"
+        btnPermissions.text = "Allow Notifications"
 
         btnPermissions.setOnClickListener {
-            ActivityCompat.requestPermissions(this, requiredPermissions, 42)
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                    42
+                )
+            } else {
+                Toast.makeText(
+                    this,
+                    "No additional permission required",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
 
         btnStart.setOnClickListener {
-            if (!hasAllPermissions()) {
-                Toast.makeText(this, "Grant all permissions first", Toast.LENGTH_SHORT).show()
-                ActivityCompat.requestPermissions(this, requiredPermissions, 42)
+            val url = serverInput.text.toString().trim()
+            val key = apiKeyInput.text.toString().trim()
+
+            if (!url.startsWith("https://") || key.isBlank()) {
+                Toast.makeText(
+                    this,
+                    "Enter HTTPS URL and API key",
+                    Toast.LENGTH_SHORT
+                ).show()
                 return@setOnClickListener
             }
 
-            val url = serverInput.text.toString().trim()
-            val key = apiKeyInput.text.toString().trim()
             BridgeConfig.save(this, url, key, 1)
 
-            val serviceIntent = Intent(this, BridgeService::class.java)
-            ContextCompat.startForegroundService(this, serviceIntent)
-            statusText.text = "Bridge service running"
+            val serviceIntent = Intent(
+                this,
+                BridgeService::class.java
+            )
+
+            ContextCompat.startForegroundService(
+                this,
+                serviceIntent
+            )
+
+            statusText.text = "Connection service started"
         }
 
         btnStop.setOnClickListener {
-            stopService(Intent(this, BridgeService::class.java))
+            stopService(
+                Intent(this, BridgeService::class.java)
+            )
             statusText.text = "Bridge service stopped"
-        }
-    }
-
-    private fun hasAllPermissions(): Boolean {
-        return requiredPermissions.all { perm ->
-            ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED
         }
     }
 }
